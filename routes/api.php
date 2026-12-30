@@ -1,0 +1,60 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AccountingController;
+use App\Http\Controllers\ManagementController;
+use App\Http\Controllers\PersonController;
+use App\Http\Controllers\TicketController;
+use App\Http\Controllers\VoucherController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::get('public/track/{token}', [TicketController::class, 'track'])->middleware('throttle:tracking');
+Route::middleware(['auth:sanctum', 'workshop', 'throttle:api'])->group(function () {
+    Route::get('auth/me', [AuthController::class, 'me']);
+    Route::post('auth/logout', [AuthController::class, 'logout']);
+    Route::get('tickets', [TicketController::class, 'index']);
+    Route::get('tickets/delivered-archive', [TicketController::class, 'deliveredArchive'])->middleware('workshop:ADMIN,RECEPTION');
+    Route::post('tickets', [TicketController::class, 'store'])->middleware('workshop:RECEPTION');
+    Route::get('tickets/diagnosis-queue', [TicketController::class, 'queue'])->middleware('workshop:RECEPTION,DIAGNOSIS_DESK');
+    Route::get('tickets/ready-for-delivery', [TicketController::class, 'ready'])->middleware('workshop:RECEPTION');
+    Route::get('tickets/{id}', [TicketController::class, 'show'])->whereNumber('id');
+    Route::get('tickets/{id}/receipt', [TicketController::class, 'receipt'])->middleware('workshop:RECEPTION')->whereNumber('id');
+    Route::put('tickets/{id}/route-desk', [TicketController::class, 'routeDesk'])->middleware('workshop:RECEPTION')->whereNumber('id');
+    Route::post('tickets/{id}/verify-code', [TicketController::class, 'verify'])->middleware(['workshop:TECHNICIAN_DESK', 'throttle:codes'])->whereNumber('id');
+    Route::post('tickets/{id}/start-repair', [TicketController::class, 'startRepair'])->middleware('workshop:TECHNICIAN_DESK')->whereNumber('id');
+    Route::put('tickets/{id}/status', [TicketController::class, 'status'])->whereNumber('id');
+    Route::put('tickets/{id}/checkout', [TicketController::class, 'checkout'])->middleware('workshop:RECEPTION')->whereNumber('id');
+    Route::get('inventory', [ManagementController::class, 'inventory']);
+    Route::get('desks', [ManagementController::class, 'desks']);
+    Route::get('technicians', [ManagementController::class, 'technicians'])->middleware('workshop:RECEPTION');
+    Route::get('people', [PersonController::class, 'index'])->middleware('workshop:RECEPTION');
+    Route::post('people', [PersonController::class, 'store'])->middleware('workshop:RECEPTION');
+    Route::get('people/{id}', [PersonController::class, 'show'])->middleware('workshop:RECEPTION')->whereNumber('id');
+    Route::put('people/{id}', [PersonController::class, 'update'])->middleware('workshop:RECEPTION')->whereNumber('id');
+    Route::get('accounting/invoices', [AccountingController::class, 'invoices'])->middleware('workshop:RECEPTION');
+    Route::get('accounting/cashbox', [AccountingController::class, 'cashbox'])->middleware('workshop:RECEPTION');
+    Route::post('accounting/invoices/{type}', [AccountingController::class, 'invoice'])->middleware('workshop:RECEPTION')->whereIn('type', ['purchase', 'sale', 'purchase_return', 'sale_return']);
+    Route::post('accounting/cashbox/{category}', [AccountingController::class, 'cashOut'])->middleware('workshop:RECEPTION')->whereIn('category', ['expense', 'wage']);
+    Route::post('accounting/cashbox/convert', [AccountingController::class, 'convert'])->middleware('workshop:RECEPTION');
+    Route::post('accounting/vouchers', [VoucherController::class, 'store'])->middleware('workshop:RECEPTION');
+    Route::post('accounting/vouchers/{id}/void', [VoucherController::class, 'void'])->middleware('workshop:RECEPTION')->whereNumber('id');
+    Route::middleware('workshop:ADMIN')->group(function () {
+        Route::get('settings', [ManagementController::class, 'settings']);
+        Route::put('settings', [ManagementController::class, 'updateSettings']);
+        Route::post('inventory/approve', [ManagementController::class, 'approveInventory']);
+        Route::get('accounting/profits', [AccountingController::class, 'profits']);
+        Route::put('rewards/{id}', [ManagementController::class, 'updateReward'])->whereNumber('id');
+        Route::post('inventory', [ManagementController::class, 'storePart']);
+        Route::put('inventory/{id}', [ManagementController::class, 'updatePart']);
+        Route::delete('inventory/{id}', [ManagementController::class, 'deletePart']);
+        Route::post('desks', [ManagementController::class, 'storeDesk']);
+        Route::put('desks/{id}', [ManagementController::class, 'updateDesk']);
+        Route::delete('desks/{id}', [ManagementController::class, 'deleteDesk']);
+        Route::get('staff', [ManagementController::class, 'staff']);
+        Route::post('users', [ManagementController::class, 'storeUser']);
+        Route::put('users/{id}', [ManagementController::class, 'updateUser']);
+        Route::delete('users/{id}',[ManagementController::class, 'deleteUser']);
+    });
+    Route::get('rewards', [ManagementController::class, 'rewards']);
+});
